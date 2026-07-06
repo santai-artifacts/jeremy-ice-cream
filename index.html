@@ -13,7 +13,7 @@
 
         body {
             font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a3e 100%);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -25,7 +25,7 @@
             position: relative;
             width: 400px;
             height: 600px;
-            background: linear-gradient(180deg, #87ceeb 0%, #e0f6ff 100%);
+            background: linear-gradient(180deg, #0f1419 0%, #1a2332 100%);
             border-radius: 20px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             overflow: hidden;
@@ -153,7 +153,7 @@
 
         // Game state
         const game = {
-            cone: { x: 180, y: 550, width: 40, height: 50, vx: 0 },
+            cone: { x: 180, y: 450, width: 40, height: 50, vx: 0 },
             iceCreams: [],
             stack: [],
             score: 0,
@@ -163,8 +163,8 @@
             keys: {}
         };
 
-        const colors = ['#FF69B4', '#FFB6C1', '#FF1493', '#FF69B4', '#FFD700'];
-        const iceCreamColors = ['#FF69B4', '#FFB6C1', '#FF1493', '#FF4500', '#FFD700'];
+        const colors = ['#FFB3D9', '#FFD9F2', '#E6B3FF', '#B3E5FC', '#FFE6B3'];
+        const iceCreamColors = ['#FFB3D9', '#FFD9F2', '#E6B3FF', '#B3E5FC', '#FFE6B3'];
 
         // Input handling
         document.addEventListener('keydown', (e) => {
@@ -283,9 +283,35 @@
             ctx.closePath();
             ctx.fill();
 
+            // Waffle stripes
+            ctx.strokeStyle = '#DAA520';
+            ctx.lineWidth = 1.5;
+
+            // Horizontal waffle lines
+            for (let y = -5; y <= 25; y += 4) {
+                ctx.beginPath();
+                ctx.moveTo(-12, y);
+                ctx.lineTo(12, y);
+                ctx.stroke();
+            }
+
+            // Diagonal waffle lines
+            for (let x = -15; x <= 15; x += 4) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x + 10, 25);
+                ctx.stroke();
+            }
+
             // Cone outline
             ctx.strokeStyle = '#8B4513';
             ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-15, 0);
+            ctx.lineTo(15, 0);
+            ctx.lineTo(5, 25);
+            ctx.lineTo(-5, 25);
+            ctx.closePath();
             ctx.stroke();
 
             ctx.restore();
@@ -322,15 +348,22 @@
         }
 
         function drawBackground() {
-            // Sky gradient
-            ctx.fillStyle = '#87ceeb';
+            // Night sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#0f1419');
+            gradient.addColorStop(1, '#1a2332');
+            ctx.fillStyle = gradient;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Clouds
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            drawCloud(50, 80, 40);
-            drawCloud(300, 120, 50);
-            drawCloud(150, 200, 35);
+            // Stars
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 73) % canvas.width;
+                const y = (i * 127) % canvas.height;
+                ctx.beginPath();
+                ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
 
         function drawCloud(x, y, size) {
