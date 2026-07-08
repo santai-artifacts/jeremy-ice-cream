@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ice Cream Stacker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0a0eee 0%, #1a1a3e 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+
+        .game-container {
+            position: relative;
+            width: 400px;
+            height: 600px;
+            background: linear-gradient(180deg, #0f1419 0%, #1a2332 100%);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .score {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .win-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .win-screen.show {
+            display: flex;
+        }
+
+        .win-content {
+            text-align: center;
+        }
+
+        .win-content h1 {
+            font-size: 60px;
+            margin-bottom: 20px;
+            animation: bounce 0.6s ease-in-out;
+        }
+
+        .win-content p {
+            font-size: 28px;
+            margin-bottom: 30px;
+            color: #ffd700;
+        }
+
+        .restart-btn {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .restart-btn:active {
+            transform: translateY(0);
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            font-size: 12px;
+            text-align: center;
+            color: rgba(0, 0, 0, 0.6);
+            text-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        <div class="ui">
+            <div class="score">🍦 <span id="scoreText">0</span>/5</div>
+        </div>
+        <div class="win-screen" id="winScreen">
+            <div class="win-content">
+                <h1>🎉</h1>
+                <p>You Win!</p>
+                <button class="restart-btn" onclick="location.reload()">Play Again</button>
+            </div>
+        </div>
+        <div class="instructions">← → or MOUSE to move | Stack 5 ice creams to win!</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game state
+        const game = {
+            cone: { x: 180, y: 450, width: 40, height: 50, vx: 0 },
+            iceCreams: [],
+            stack: [],
+            score: 0,
+            gameOver: false,
+            spawnRate: 0.02,
+            gameTime: 0,
+            keys: {},
+            auroraTime: 0
+        };
+
+        const colors = ['#FFB3D9', '#FFD9F2', '#E6B3FF', '#B3E5FC', '#FFE6B3'];
+        const iceCreamColors = ['#FFB3D9', '#FFD9F2', '#E6B3FF', '#B3E5FC', '#FFE6B3'];
+
+        // Input handling
+        document.addEventListener('keydown', (e) => {
+            game.keys[e.key] = true;
+        });
+        document.addEventListener('keyup', (e) => {
+            game.keys[e.key] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            game.cone.targetX = mouseX - game.cone.width / 2;
+        });
+
+        // Spawn ice cream
+        function spawnIceCream() {
+            if (Math.random() < game.spawnRate) {
+                game.iceCreams.push({
+                    x: Math.random() * (canvas.width - 30),
+                    y: -30,
+                    width: 30,
+                    height: 30,
+                    vy: 3 + Math.random() * 2,
+                    color: iceCreamColors[Math.floor(Math.random() * iceCreamColors.length)],
+                    rotation: 0
+                });
+            }
+        }
+
+        // Update game state
+        function update() {
+            game.gameTime++;
+            game.auroraTime += 0.03;
+
+            // Increase difficulty over time
+            if (game.gameTime % 300 === 0 && game.spawnRate < 0.08) {
+                game.spawnRate += 0.005;
+            }
+
+            // Cone movement
+            const moveSpeed = 8;
+            if (game.keys['ArrowLeft'] || game.keys['a']) {
+                game.cone.vx = -moveSpeed;
+            } else if (game.keys['ArrowRight'] || game.keys['d']) {
+                game.cone.vx = moveSpeed;
+            } else {
+                game.cone.vx = 0;
+            }
+
+            // Mouse movement (if target is set)
+            if (game.cone.targetX !== undefined) {
+                const diff = game.cone.targetX - game.cone.x;
+                game.cone.vx = Math.max(-8, Math.min(8, diff * 0.15));
+            }
+
+            game.cone.x += game.cone.vx;
+            game.cone.x = Math.max(0, Math.min(canvas.width - game.cone.width, game.cone.x));
+
+            // Spawn ice cream
+            spawnIceCream();
+
+            // Update ice creams
+            for (let i = game.iceCreams.length - 1; i >= 0; i--) {
+                const ice = game.iceCreams[i];
+                ice.y += ice.vy;
+                ice.rotation += 0.1;
+
+                // Check collision with cone
+                if (isColliding(ice, game.cone)) {
+                    game.iceCreams.splice(i, 1);
+                    addToStack(ice);
+                    continue;
+                }
+
+                // Remove if off screen
+                if (ice.y > canvas.height) {
+                    game.iceCreams.splice(i, 1);
+                }
+            }
+
+            // Check win condition
+            if (game.stack.length >= 5 && !game.gameOver) {
+                game.gameOver = true;
+                document.getElementById('winScreen').classList.add('show');
+            }
+        }
+
+        function isColliding(ice, cone) {
+            return ice.x < cone.x + cone.width &&
+                   ice.x + ice.width > cone.x &&
+                   ice.y + ice.height > cone.y &&
+                   ice.y < cone.y + cone.height;
+        }
+
+        function addToStack(ice) {
+            game.stack.push(ice);
+            game.score++;
+            document.getElementById('scoreText').textContent = game.score;
+
+            // Add slight upward movement to indicate catch
+            ice.catchTime = 0;
+        }
+
+        // Draw functions
+        function drawCone() {
+            ctx.save();
+            ctx.translate(game.cone.x + game.cone.width / 2, game.cone.y + game.cone.height / 2);
+
+            // Cone body
+            ctx.fillStyle = '#D2691E';
+            ctx.beginPath();
+            ctx.moveTo(-15, 0);
+            ctx.lineTo(15, 0);
+            ctx.lineTo(5, 25);
+            ctx.lineTo(-5, 25);
+            ctx.closePath();
+            ctx.fill();
+
+            // Waffle stripes
+            ctx.strokeStyle = '#DAA520';
+            ctx.lineWidth = 1.5;
+
+            // Horizontal waffle lines
+            for (let y = -5; y <= 25; y += 4) {
+                ctx.beginPath();
+                ctx.moveTo(-12, y);
+                ctx.lineTo(12, y);
+                ctx.stroke();
+            }
+
+            // Diagonal waffle lines
+            for (let x = -15; x <= 15; x += 4) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x + 10, 25);
+                ctx.stroke();
+            }
+
+            // Cone outline
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-15, 0);
+            ctx.lineTo(15, 0);
+            ctx.lineTo(5, 25);
+            ctx.lineTo(-5, 25);
+            ctx.closePath();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawIceCream(ice, offsetY = 0) {
+            ctx.save();
+            ctx.translate(ice.x + ice.width / 2, ice.y + offsetY + ice.height / 2);
+            ctx.rotate(ice.rotation);
+
+            // Ice cream scoop
+            ctx.fillStyle = ice.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Scoop outline
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawStack() {
+            let offsetY = 0;
+            for (let i = 0; i < game.stack.length; i++) {
+                const ice = game.stack[i];
+                ice.x = game.cone.x + game.cone.width / 2 - ice.width / 2;
+                ice.y = game.cone.y - (i + 1) * 28;
+                drawIceCream(ice, offsetY);
+                offsetY = 0;
+            }
+        }
+
+        function drawBackground() {
+            // Dark night sky base
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#0a0f1f');
+            gradient.addColorStop(1, '#1a1a2e');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Aurora borealis waves
+            const waveCount = 4;
+            for (let w = 0; w < waveCount; w++) {
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height * 0.4);
+
+                for (let x = 0; x <= canvas.width; x += 5) {
+                    const time = game.auroraTime + w * 1.5;
+                    const wave = Math.sin((x * 0.01) + time) * 30;
+                    const offset = Math.sin(time + w) * 15;
+                    const y = canvas.height * (0.35 + w * 0.12) + wave + offset;
+                    ctx.lineTo(x, y);
+                }
+
+                ctx.lineTo(canvas.width, 0);
+                ctx.lineTo(0, 0);
+                ctx.closePath();
+
+                // Gradient for each wave with green and purple hues
+                const waveGradient = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.5);
+                if (w % 2 === 0) {
+                    waveGradient.addColorStop(0, `rgba(0, 255, 100, ${0.3 * Math.sin(game.auroraTime + w)})`);
+                    waveGradient.addColorStop(0.5, `rgba(100, 200, 150, ${0.2 * Math.sin(game.auroraTime + w + 1)})`);
+                    waveGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                } else {
+                    waveGradient.addColorStop(0, `rgba(100, 50, 200, ${0.3 * Math.sin(game.auroraTime + w)})`);
+                    waveGradient.addColorStop(0.5, `rgba(150, 100, 200, ${0.2 * Math.sin(game.auroraTime + w + 1)})`);
+                    waveGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                }
+
+                ctx.fillStyle = waveGradient;
+                ctx.fill();
+            }
+
+            // Stars
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 73) % canvas.width;
+                const y = (i * 127) % (canvas.height * 0.3);
+                const twinkle = Math.sin(game.auroraTime + i) * 0.3 + 0.5;
+                ctx.globalAlpha = twinkle;
+                ctx.beginPath();
+                ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawCloud(x, y, size) {
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.arc(x + size * 1.2, y - size * 0.5, size * 0.8, 0, Math.PI * 2);
+            ctx.arc(x - size * 1.2, y - size * 0.5, size * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Main render function
+        function render() {
+            drawBackground();
+
+            // Draw falling ice creams
+            for (const ice of game.iceCreams) {
+                drawIceCream(ice);
+            }
+
+            // Draw stacked ice creams
+            drawStack();
+
+            // Draw cone
+            drawCone();
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!game.gameOver) {
+                update();
+            }
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
